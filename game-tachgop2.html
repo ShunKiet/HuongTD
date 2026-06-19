@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chinh Phục Tách Gộp Số</title>
+
+    <style>
+        :root {
+            --color-pink: #FFC0CB;
+            --color-orange: #FFA07A;
+            --color-orange-block: #FFA500;
+            --color-blue: #4682B4;
+            --track-color: #4682B4;
+            --box-border: #B0C4DE;
+
+            --ball-size: min(72px, 11vw);
+            --overlap-offset: calc(var(--ball-size) / 2);
+            --track-height: min(320px, 42vh);
+            --track-width: 90vw;
+            --pedestal-size: min(120px, 18vw);
+            --border-thickness: 4px;
+            --base-font-size: min(1.4em, 4.5vw);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100vw;
+            height: 100vh;
+            background-color: #E0FFFF;
+            margin: 0;
+            overflow: hidden;
+            touch-action: manipulation;
+            user-select: none;
+        }
+
+        #game-container {
+            background-color: white;
+            border: 4px solid var(--color-pink);
+            border-radius: 15px;
+            padding: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            width: 97%;
+            height: 97%;
+            position: relative;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #teacher-info {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            text-align: right;
+            color: var(--color-blue);
+            z-index: 5;
+        }
+        #teacher-info div { font-weight: bold; font-size: 1.1em; }
+        #teacher-info span { font-size: 0.85em; }
+
+        .box-style {
+            padding: 10px 20px;
+            border: var(--border-thickness) solid var(--box-border);
+            border-radius: 10px;
+            background-color: #F8F8FF;
+            text-align: center;
+        }
+
+        h1.title {
+            color: var(--color-blue);
+            font-size: min(2.2em, 7vw);
+            margin: 5px auto;
+            max-width: 85%;
+            font-weight: 800;
+            text-shadow: 2px 2px 0 #fff, 3px 3px 0 rgba(70,130,180,0.15);
+        }
+
+        #progress-bar {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            font-weight: bold;
+            color: var(--track-color);
+            font-size: 1.3em;
+            margin-bottom: 5px;
+        }
+
+        #slide-area {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        #slide-track {
+            position: relative;
+            width: calc(var(--track-width) - var(--pedestal-size));
+            height: var(--track-height);
+            border: var(--border-thickness) solid var(--track-color);
+            border-radius: 30px / 20px;
+            margin-left: var(--pedestal-size);
+            background: linear-gradient(180deg, #ffffff 0%, #f4fbff 100%);
+        }
+
+        #orange-pedestal {
+            position: absolute;
+            left: calc(0px - var(--pedestal-size) - var(--border-thickness));
+            top: calc(0px - var(--border-thickness));
+            width: var(--pedestal-size);
+            height: calc(var(--track-height) + 2 * var(--border-thickness));
+            background-color: var(--color-orange-block);
+            border-radius: 8px;
+            z-index: 15;
+        }
+
+        .barrier {
+            position: absolute;
+            width: var(--border-thickness);
+            background-color: var(--track-color);
+            z-index: 5;
+        }
+        .top-barrier { top: 0; height: 50%; }
+        #divider-3 { left: 45%; }
+
+        .group-absolute {
+            position: absolute;
+            height: var(--ball-size);
+            display: flex;
+            align-items: center;
+            z-index: 10;
+            transition: left 0.15s ease, width 0.15s ease;
+        }
+
+        .drop-zone {
+            position: absolute;
+            z-index: 1;
+        }
+        #zone-top2 { top: 0; left: 5%; width: 40%; height: 50%; }
+        #zone-top1 { top: 0; left: calc(45% + var(--border-thickness)); width: 50%; height: 50%; }
+        #zone-bottom { bottom: 0; left: 5%; width: 90%; height: 50%; }
+
+        .drop-zone.drag-over {
+            background-color: rgba(70, 130, 180, 0.12);
+            border-radius: 10px;
+        }
+
+        .ball {
+            width: var(--ball-size);
+            height: var(--ball-size);
+            border-radius: 50%;
+            margin-right: 4px;
+            cursor: grab;
+            transition: transform 0.15s, background-color 0.3s, box-shadow 0.15s;
+            flex-shrink: 0;
+            border: 2px solid rgba(0,0,0,0.15);
+            box-sizing: border-box;
+            background-color: var(--color-orange);
+            position: relative;
+        }
+        .ball:active { cursor: grabbing; }
+        .ball:hover { transform: scale(1.08); box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+        .ball.dragging { opacity: 0.35; }
+        .ball.bounce-in { animation: bounceIn 0.4s; }
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); }
+            60% { transform: scale(1.25); }
+            100% { transform: scale(1); }
+        }
+
+        #top-track-group2, #top-track-group1 { top: 0; transform: translateY(-50%); }
+        #top-track-group2 { left: 5%; width: 40%; justify-content: flex-end; }
+        #top-track-group1 { left: calc(45% + var(--border-thickness)); width: 50%; }
+
+        #ball-container {
+            bottom: 0;
+            left: 5%;
+            width: 90%;
+            transform: translateY(50%);
+            flex-wrap: wrap;
+        }
+
+        #request-display {
+            position: absolute;
+            left: 50%; top: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--color-blue);
+            z-index: 20;
+            font-size: 1.5em;
+            min-width: 140px;
+            pointer-events: none;
+            font-weight: 800;
+        }
+        #sub-info { font-size: 0.55em; color: #666; font-weight: normal; margin-top: 4px; }
+
+        /* Bộ chọn số ở góc dưới phải */
+        #number-picker {
+            position: absolute;
+            bottom: 14px;
+            right: 14px;
+            z-index: 30;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            background: #FFF7EE;
+            border: 3px solid var(--color-orange-block);
+            border-radius: 14px;
+            padding: 8px 10px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+        }
+        #number-picker-label {
+            font-size: 0.75em;
+            font-weight: bold;
+            color: var(--color-blue);
+        }
+        #number-picker-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+        }
+        .num-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 2px solid var(--color-blue);
+            background: white;
+            color: var(--color-blue);
+            font-weight: bold;
+            font-size: 1em;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.15s, background-color 0.15s, color 0.15s;
+        }
+        .num-btn:hover { transform: scale(1.12); }
+        .num-btn.active-num {
+            background: var(--color-orange-block);
+            color: white;
+            border-color: var(--color-orange-block);
+        }
+        .num-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        #control-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            padding-bottom: 10px;
+        }
+
+        .control-btn {
+            font-size: 1.5em;
+            font-weight: bold;
+            cursor: pointer;
+            padding: 12px 36px;
+            background-color: white;
+            color: var(--color-blue);
+            border-radius: 25px;
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 0.12s;
+        }
+        .control-btn:hover:not(:disabled) { transform: scale(1.05); }
+        .control-btn:active:not(:disabled) { background-color: #eef; transform: scale(0.97); }
+        .control-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        #feedback-area {
+            font-size: 1.3em;
+            padding: 10px;
+            width: 85%;
+            font-weight: bold;
+        }
+
+        #start-screen {
+            position: absolute;
+            inset: 0;
+            background-color: rgba(255, 255, 255, 0.98);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            padding: 20px;
+        }
+
+        .start-box { text-align: center; }
+        .start-box h2 { color: var(--color-blue); font-size: 2em; margin-bottom: 20px; }
+
+        .hidden { display: none !important; }
+        .shake { animation: shake 0.5s; }
+        @keyframes shake {
+            0%, 100% {transform: translateX(0);}
+            25% {transform: translateX(-8px);}
+            75% {transform: translateX(8px);}
+        }
+
+        /* Hiệu ứng confetti khi đúng */
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            border-radius: 2px;
+            pointer-events: none;
+            z-index: 200;
+            animation: confettiFall linear forwards;
+        }
+        @keyframes confettiFall {
+            to { transform: translateY(110vh) rotate(720deg); opacity: 0.3; }
+        }
+
+        /* Hiệu ứng pulse cho điểm số khi tăng */
+        .pulse-score { animation: pulseScore 0.4s; }
+        @keyframes pulseScore {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.4); color: #FF8C00; }
+            100% { transform: scale(1); }
+        }
+
+        .flash-correct { animation: flashCorrect 0.5s; }
+        @keyframes flashCorrect {
+            0%, 100% { background-color: #F8F8FF; }
+            50% { background-color: #d4f7d4; }
+        }
+        .flash-wrong { animation: flashWrong 0.5s; }
+        @keyframes flashWrong {
+            0%, 100% { background-color: #F8F8FF; }
+            50% { background-color: #ffd6d6; }
+        }
+
+        @media (max-height: 450px) {
+            h1.title { display: none; }
+            #slide-track { height: 160px; }
+            #orange-pedestal { height: 160px; }
+            #control-panel { flex-direction: row; justify-content: center; }
+            #number-picker { transform: scale(0.85); transform-origin: bottom right; }
+        }
+    </style>
+</head>
+<body>
+    <audio id="snd-correct" src="correct.mp3" preload="auto"></audio>
+    <audio id="snd-wrong" src="wrong.mp3" preload="auto"></audio>
+
+    <div id="game-container">
+        <div id="teacher-info">
+            <div>Nguyễn Thị Hương</div>
+            <span>TH Tân Đồng</span>
+        </div>
+
+        <header>
+            <h1 class="title">Chinh Phục Tách-Gộp Số</h1>
+            <div id="progress-bar">
+                <span id="score">Điểm: 0</span>
+                <span id="question-count">Câu: 0/10</span>
+            </div>
+        </header>
+
+        <div id="slide-area">
+            <div id="slide-track">
+                <div id="orange-pedestal"></div>
+                <div id="divider-3" class="barrier top-barrier"></div>
+
+                <div id="zone-top2" class="drop-zone" data-location="top2"></div>
+                <div id="zone-top1" class="drop-zone" data-location="top1"></div>
+                <div id="zone-bottom" class="drop-zone" data-location="bottom"></div>
+
+                <div id="top-track-group2" class="ball-group group-absolute"></div>
+                <div id="top-track-group1" class="ball-group group-absolute"></div>
+                <div id="ball-container" class="ball-group group-absolute"></div>
+
+                <div id="request-display" class="box-style">
+                    <span id="current-request">Tách: ...</span>
+                    <div id="sub-info"></div>
+                </div>
+            </div>
+
+            <div id="number-picker">
+                <div id="number-picker-label">Chọn số cần tách</div>
+                <div id="number-picker-grid"></div>
+            </div>
+        </div>
+
+        <div id="control-panel">
+            <div id="feedback-area" class="box-style hidden">
+                <p id="feedback-text" style="margin:0"></p>
+            </div>
+            <button id="check-btn" class="box-style control-btn" disabled>Kiểm tra</button>
+            <button id="next-btn" class="box-style control-btn hidden">Tiếp theo</button>
+        </div>
+
+        <div id="start-screen">
+            <div class="start-box">
+                <h2>Bé hãy sẵn sàng nhé!</h2>
+                <button id="start-btn" class="box-style control-btn">Bắt đầu Chơi</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            let currentNumber = 0;
+            let score = 0;
+            let questionIndex = 0;
+            let foundPairs = [];
+            let totalPairsNeeded = 0;
+            let numberLocked = false; // sau khi đã đặt bóng lên trên, khóa chọn số cho câu này
+
+            const sndCorrect = document.getElementById('snd-correct');
+            const sndWrong = document.getElementById('snd-wrong');
+            const ballContainer = document.getElementById('ball-container');
+            const topTrackG1 = document.getElementById('top-track-group1');
+            const topTrackG2 = document.getElementById('top-track-group2');
+            const checkBtn = document.getElementById('check-btn');
+            const nextBtn = document.getElementById('next-btn');
+            const pickerGrid = document.getElementById('number-picker-grid');
+            const dropZones = document.querySelectorAll('.drop-zone');
+
+            // ---------- Tạo bộ chọn số 2-10 ----------
+            function buildNumberPicker() {
+                pickerGrid.innerHTML = '';
+                for (let n = 2; n <= 10; n++) {
+                    const btn = document.createElement('button');
+                    btn.classList.add('num-btn');
+                    btn.textContent = n;
+                    btn.dataset.num = n;
+                    btn.addEventListener('click', () => selectNumber(n));
+                    pickerGrid.appendChild(btn);
+                }
+            }
+
+            function selectNumber(n) {
+                if (numberLocked) return; // không cho đổi số giữa lúc đang xếp bóng câu hiện tại
+                currentNumber = n;
+                foundPairs = [];
+                totalPairsNeeded = Math.floor(n / 2);
+                document.getElementById('current-request').textContent = `Tách: ${currentNumber}`;
+                document.querySelectorAll('.num-btn').forEach(b => {
+                    b.classList.toggle('active-num', Number(b.dataset.num) === n);
+                });
+                resetBoard();
+                updateUI();
+            }
+
+            // ---------- Tạo / sắp lại bóng ----------
+            function createBalls() {
+                ballContainer.innerHTML = ''; topTrackG1.innerHTML = ''; topTrackG2.innerHTML = '';
+                for (let i = 0; i < 10; i++) {
+                    const ball = makeBall();
+                    ball.dataset.location = 'bottom';
+                    ballContainer.appendChild(ball);
+                }
+            }
+
+            function makeBall() {
+                const ball = document.createElement('div');
+                ball.classList.add('ball');
+                ball.draggable = true;
+                ball.addEventListener('dragstart', handleDragStart);
+                ball.addEventListener('dragend', handleDragEnd);
+                return ball;
+            }
+
+            function resetBoard() {
+                createBalls();
+                checkBtn.disabled = true;
+                nextBtn.classList.add('hidden');
+                document.getElementById('feedback-area').classList.add('hidden');
+                numberLocked = false;
+            }
+
+            // ---------- Kéo - Thả ----------
+            let draggedBall = null;
+
+            function handleDragStart(e) {
+                draggedBall = e.target;
+                e.target.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+            }
+
+            function handleDragEnd(e) {
+                e.target.classList.remove('dragging');
+                draggedBall = null;
+            }
+
+            dropZones.forEach(zone => {
+                zone.addEventListener('dragover', e => {
+                    e.preventDefault();
+                    zone.classList.add('drag-over');
+                });
+                zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+                zone.addEventListener('drop', e => {
+                    e.preventDefault();
+                    zone.classList.remove('drag-over');
+                    if (!draggedBall || !currentNumber) return;
+                    const targetLoc = zone.dataset.location;
+                    placeBall(draggedBall, targetLoc);
+                });
+            });
+
+            function placeBall(ball, targetLoc) {
+                const topCountExcluding = (loc) =>
+                    Array.from(document.querySelectorAll('.ball')).filter(b => b !== ball && (b.dataset.location === 'top1' || b.dataset.location === 'top2')).length;
+
+                if (targetLoc !== 'bottom') {
+                    const wouldBeTotal = topCountExcluding() + 1;
+                    if (wouldBeTotal > currentNumber) {
+                        showFeedback(false, `Chỉ cần tách ${currentNumber} viên thôi, bé lấy bớt ra nhé!`);
+                        playSnd(false);
+                        return;
+                    }
+                }
+
+                ball.dataset.location = targetLoc;
+                rearrange();
+                numberLocked = true; // đã bắt đầu xếp -> khóa đổi số
+
+                const totalOnTop = topTrackG1.children.length + topTrackG2.children.length;
+                const p1 = topTrackG1.children.length;
+                const p2 = topTrackG2.children.length;
+                checkBtn.disabled = !(totalOnTop === currentNumber && p1 > 0 && p2 > 0);
+            }
+
+            function rearrange() {
+                const balls = Array.from(document.querySelectorAll('.ball'));
+                ballContainer.innerHTML = ''; topTrackG1.innerHTML = ''; topTrackG2.innerHTML = '';
+                balls.forEach(b => {
+                    if (b.dataset.location === 'bottom') ballContainer.appendChild(b);
+                    else if (b.dataset.location === 'top1') topTrackG1.appendChild(b);
+                    else if (b.dataset.location === 'top2') topTrackG2.appendChild(b);
+                });
+            }
+
+            // ---------- Kiểm tra ----------
+            function checkAnswer() {
+                const p1 = topTrackG1.children.length;
+                const p2 = topTrackG2.children.length;
+
+                if (p1 > 0 && p2 > 0 && (p1 + p2 === currentNumber)) {
+                    const small = Math.min(p1, p2);
+                    if (foundPairs.includes(small)) {
+                        playSnd(false);
+                        flashPanel(false);
+                        showFeedback(false, "Cách này bé đã tìm rồi, thử cách khác xem!");
+                    } else {
+                        playSnd(true);
+                        flashPanel(true);
+                        launchConfetti();
+                        foundPairs.push(small);
+                        score += 10;
+                        pulseScore();
+                        showFeedback(true, `Đúng rồi! ${currentNumber} gồm ${p1} và ${p2}. 🎉`);
+                        checkBtn.disabled = true;
+                        nextBtn.classList.remove('hidden');
+                        updateUI();
+                    }
+                } else {
+                    playSnd(false);
+                    flashPanel(false);
+                    showFeedback(false, "Bé hãy kéo các khối thành 2 nhóm đầy đủ nhé!");
+                }
+            }
+
+            function playSnd(isCorrect) {
+                const s = isCorrect ? sndCorrect : sndWrong;
+                s.currentTime = 0;
+                s.play().catch(() => {});
+            }
+
+            function flashPanel(isCorrect) {
+                const area = document.getElementById('feedback-area');
+                area.classList.remove('flash-correct', 'flash-wrong');
+                void area.offsetWidth;
+                area.classList.add(isCorrect ? 'flash-correct' : 'flash-wrong');
+            }
+
+            function pulseScore() {
+                const el = document.getElementById('score');
+                el.classList.remove('pulse-score');
+                void el.offsetWidth;
+                el.classList.add('pulse-score');
+            }
+
+            function launchConfetti() {
+                const colors = ['#FFC0CB', '#FFA500', '#4682B4', '#90EE90', '#FFD700', '#FF69B4'];
+                const count = 36;
+                for (let i = 0; i < count; i++) {
+                    const piece = document.createElement('div');
+                    piece.classList.add('confetti-piece');
+                    const size = 6 + Math.random() * 8;
+                    piece.style.width = size + 'px';
+                    piece.style.height = size * 0.6 + 'px';
+                    piece.style.left = Math.random() * 100 + 'vw';
+                    piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    const duration = 1.4 + Math.random() * 1.2;
+                    piece.style.animationDuration = duration + 's';
+                    piece.style.opacity = '1';
+                    document.body.appendChild(piece);
+                    setTimeout(() => piece.remove(), duration * 1000 + 100);
+                }
+            }
+
+            function showFeedback(isCorrect, msg) {
+                const area = document.getElementById('feedback-area');
+                const txt = document.getElementById('feedback-text');
+                area.classList.remove('hidden');
+                txt.textContent = msg;
+                txt.style.color = isCorrect ? "green" : "red";
+                txt.classList.remove('shake');
+                if (!isCorrect) setTimeout(() => txt.classList.add('shake'), 10);
+            }
+
+            function updateUI() {
+                document.getElementById('score').textContent = `Điểm: ${score}`;
+                document.getElementById('question-count').textContent = `Câu: ${questionIndex}/10`;
+                document.getElementById('sub-info').textContent = currentNumber
+                    ? `(Đã tìm: ${foundPairs.length}/${totalPairsNeeded} cách)`
+                    : '';
+            }
+
+            // ---------- Luồng câu hỏi ----------
+            function startTurn() {
+                if (questionIndex >= 10) return endGame();
+                questionIndex++;
+                currentNumber = 0;
+                foundPairs = [];
+                totalPairsNeeded = 0;
+                document.getElementById('current-request').textContent = 'Hãy chọn số!';
+                document.querySelectorAll('.num-btn').forEach(b => b.classList.remove('active-num'));
+                resetBoard();
+                updateUI();
+            }
+
+            function endGame() {
+                document.getElementById('current-request').textContent = "HOÀN THÀNH!";
+                showFeedback(true, `Bé được ${score} điểm. Quá giỏi! 🏆`);
+                launchConfetti();
+                nextBtn.textContent = "Chơi lại";
+                nextBtn.classList.remove('hidden');
+            }
+
+            document.getElementById('start-btn').addEventListener('click', () => {
+                document.getElementById('start-screen').classList.add('hidden');
+                sndCorrect.play().then(() => sndCorrect.pause()).catch(() => {});
+                buildNumberPicker();
+                startTurn();
+            });
+
+            checkBtn.addEventListener('click', checkAnswer);
+            nextBtn.addEventListener('click', () => {
+                if (nextBtn.textContent === "Chơi lại") location.reload();
+                else startTurn();
+            });
+        });
+    </script>
+</body>
+</html>
